@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dynamixel-tools"
+version = "0.1.0"
+description = "Portable DYNAMIXEL Protocol 2.0 administration tools"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "dynamixel-sdk>=3.7",
+  "pyserial>=3.5",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7.4"]
+
+[project.scripts]
+dxl-scan = "dynamixel_tools.cli:scan_main"
+dxl-health = "dynamixel_tools.cli:health_main"
+dxl-set-id = "dynamixel_tools.cli:set_id_main"
+dxl-set-baud = "dynamixel_tools.cli:set_baud_main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
