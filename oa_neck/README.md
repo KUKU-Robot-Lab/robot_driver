@@ -125,6 +125,48 @@ scripts/upload_openrb_usb_bridge.sh \
 See [docs/integration.md](docs/integration.md) for Arduino CLI prerequisites,
 Docker, Git pinning, and integration with other repositories.
 
+## SIM2REAL 헤드 세팅 흐름
+
+이 저장소에서는 다이나믹셀을 연결하고 ID/baud를 맞춘 뒤, 노드 연결이
+가능한지 확인하는 범용 세팅 절차를 관리한다. 실제 헤드 캘리브레이션 UI와
+위치 홀드 제어 노드는 형상, 축 이름, 제한각, 동작 규칙이 로봇별로 다르기
+때문에 sibling 저장소인 `sim2real`에 둔다.
+
+권장 흐름:
+
+1. U2D2에 모터를 하나씩 연결한다.
+2. bus를 스캔해서 현재 ID와 baud를 확인한다.
+3. 모터마다 고유 ID를 부여하고, U2D2와 OpenRB-150에서 공통으로 쓰기 위해
+   baud를 `1000000`으로 맞춘다.
+4. 모터 2개를 직렬로 연결한 뒤 `1000000` baud에서 둘 다 응답하는지 확인한다.
+5. `sim2real` 캘리브레이션 UI에서 모터 자체 절대 엔코더 기준으로 축 범위를
+   잡고, 파트별 YAML 파일을 저장한다.
+6. `sim2real` 위치 홀드 노드에 해당 YAML 파일을 넘겨 중앙 기준 `-/+` 각도로
+   제어 연결을 확인한다.
+
+이 저장소에서 수행하는 기본 확인 예:
+
+```bash
+dxl-scan --port /dev/ttyUSB0 --bauds 57600,1000000,4000000
+dxl-set-baud --port /dev/ttyUSB0 --old-baud 57600 --new-baud 1000000 --ids 1
+dxl-scan --port /dev/ttyUSB0 --bauds 1000000
+dxl-health --port /dev/ttyUSB0 --baud 1000000 --ids 1,2
+```
+
+캘리브레이션 이후 `sim2real` 제어 연결 확인 예:
+
+```bash
+cd /home/yg/rl_ws/sim2real
+python3 scripts/head_position_hold_node.py \
+  --ros-args \
+  -p calibration_file:=/home/yg/rl_ws/sim2real/config/head_dynamixel_calibration.yaml \
+  -p offsets_deg:=0,0
+```
+
+이 모드에서 `offsets_deg:=0,0`은 각 축의 저장된 범위 중앙을 의미한다.
+양수/음수 값은 이 중앙점 기준의 상대 각도이며, 노드는 YAML에 저장된 범위를
+벗어나는 명령을 거부한다.
+
 ## Python API
 
 ```python
@@ -157,4 +199,3 @@ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 .venv/bin/python -m pytest -q
 ```
 
 Automated tests use an in-memory fake bus and never touch real hardware.
-
