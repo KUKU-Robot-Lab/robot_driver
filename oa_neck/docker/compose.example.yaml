@@ -1,0 +1,10 @@
+services:
+  dynamixel:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    devices:
+      - "${DXL_DEVICE:-/dev/ttyUSB0}:/dev/dynamixel"
+    group_add:
+      - "${DIALOUT_GID}"
+    command: ["dxl-scan", "--port", "/dev/dynamixel"]
