@@ -147,19 +147,71 @@ Docker, Git pinning, and integration with other repositories.
 이 저장소에서 수행하는 기본 확인 예:
 
 ```bash
-dxl-scan --port /dev/ttyUSB0 --bauds 57600,1000000,4000000
-dxl-set-baud --port /dev/ttyUSB0 --old-baud 57600 --new-baud 1000000 --ids 1
-dxl-scan --port /dev/ttyUSB0 --bauds 1000000
-dxl-health --port /dev/ttyUSB0 --baud 1000000 --ids 1,2
+.venv/bin/dxl-scan --port auto --bauds 57600,1000000,4000000
+.venv/bin/dxl-set-baud --port auto --old-baud 57600 --new-baud 1000000 --ids 1
+.venv/bin/dxl-scan --port auto --bauds 1000000
+.venv/bin/dxl-health --port auto --baud 1000000 --ids 1,2
 ```
+
+U2D2는 보통 `/dev/ttyUSB0`, OpenRB-150은 보통 `/dev/ttyACM0`이다. `--port auto`는
+`/dev/serial/by-id`, `/dev/ttyACM0`, `/dev/ttyUSB0` 순서로 사용 가능한 포트를
+찾는다. 포트가 확실하면 직접 지정해도 된다:
+
+```bash
+.venv/bin/dxl-scan --port /dev/ttyACM0 --bauds 1000000
+.venv/bin/dxl-health --port /dev/ttyACM0 --baud 1000000 --ids 1,2
+```
+
+`sim2real`의 헤드 캘리브레이션 GUI로 `head_v1.yaml`을 확인/저장하는 예:
+
+```bash
+cd /home/usr/rl_ws/sim2real
+/home/usr/rl_ws/dynamixel-tools/.venv/bin/python scripts/head_calibration_ui.py \
+  --port auto \
+  --baud 1000000 \
+  --ids 1,2 \
+  --output /home/usr/rl_ws/sim2real/config/head_v1.yaml
+```
+
+GUI에서 `Connect`를 누른 뒤 `Refresh Present`로 현재 엔코더 값을 확인한다.
+`head_v1.yaml`은 unwrapped signed absolute encoder 기준값을 저장한다. 모터 한
+바퀴는 기본적으로 `-180..0..+180 deg`로 보지만, 기구 범위가 경계를 지나면
+`145..215 deg`처럼 `+180`을 넘겨서 연속 범위로 적는다. 이때 GUI와 위치 홀드
+노드는 Extended Position Mode를 사용해서 `MIN -> MAX` 방향의 unwrapped tick을
+그대로 보낸다.
+
+```text
+pan:  id=1, min_deg=<현장 확인값>, max_deg=<현장 확인값>, inverted=false
+tilt: id=2, min_deg=-75.0,        max_deg=145.0,       inverted=false
+```
+
+중요한 기준은 `min_deg -> max_deg`가 실제 기구에서 허용된 이동 방향이라는
+점이다. `min_deg`가 `max_deg`보다 크면 `+180/-180` 경계를 지나가는 directed
+range로 해석한다. 예를 들어 `min_deg=90`, `max_deg=-90`이면 내부적으로
+`90 -> 180 -> 270(=-90)` 구간으로 계산하고, 50% 위치는 `180(=-180)`이다.
+Move 명령은 가장 가까운 각도로 가지 않고 이 unwrapped 범위의 목표 tick으로
+간다. 실행 시에는 현재 encoder tick을 먼저 읽고, 현재 위치가 속한 range copy
+안에서 목표 각도의 동등값을 고른다. 따라서 현재가 `-90`이고 목표가 `90`이면
+목표를 `-270(=90)`으로 잡아 `-90 -> -180 -> 90` 방향으로 이동한다.
+
+현재값을 실제 기구 끝점으로 맞춘 뒤 `Set Min = Current`, `Set Max = Current`,
+`Save YAML` 순서로 저장한다. 저장된 YAML의 `port`도 실제 연결 포트
+(`/dev/ttyACM0` 또는 `/dev/ttyUSB0`)와 일치해야 한다.
+
+`dxl-health`에서 `hardware_status=0x01 errors=input_voltage`가 나오면 모터가
+입력 전압 이상을 보고한 상태다. XC330-M288-T는 5 V급 모터이므로 idle에서
+`voltage_v`가 4.6 V처럼 낮게 보이면 움직일 때 전압 강하로 알람이 날 수 있다.
+기구 한계에 닿은 상태로 계속 move해도 같은 알람이 날 수 있으므로, 이 경우
+모터 구동을 멈추고 전원 용량, 케이블 전압 강하, 커넥터 접촉, 축 걸림 또는
+과부하를 먼저 확인한다.
 
 캘리브레이션 이후 `sim2real` 제어 연결 확인 예:
 
 ```bash
-cd /home/yg/rl_ws/sim2real
+cd /home/usr/rl_ws/sim2real
 python3 scripts/head_position_hold_node.py \
   --ros-args \
-  -p calibration_file:=/home/yg/rl_ws/sim2real/config/head_dynamixel_calibration.yaml \
+  -p calibration_file:=/home/usr/rl_ws/sim2real/config/head_v1.yaml \
   -p offsets_deg:=0,0
 ```
 

@@ -1,6 +1,7 @@
 import pytest
 
 from dynamixel_tools.cli import (
+    _resolve_port,
     _run_health,
     _run_scan,
     _run_set_baud,
@@ -73,6 +74,22 @@ def test_health_cli_prints_voltage_temperature_and_errors(capsys):
         "temperature_c=24 hardware_status=0x01 errors=input_voltage"
         in capsys.readouterr().out
     )
+
+
+def test_resolve_port_prefers_acm_when_auto_and_no_by_id(monkeypatch):
+    def fake_exists(self):
+        return str(self) == "/dev/ttyACM0"
+
+    monkeypatch.setattr("pathlib.Path.exists", fake_exists)
+
+    assert _resolve_port("auto") == "/dev/ttyACM0"
+
+
+def test_resolve_port_rejects_missing_explicit_path(monkeypatch):
+    monkeypatch.setattr("pathlib.Path.exists", lambda self: False)
+
+    with pytest.raises(Exception, match="port does not exist"):
+        _resolve_port("/dev/ttyACM0")
 
 
 @pytest.mark.parametrize(

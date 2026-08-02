@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 from .bus import BusLike, DynamixelBus, DynamixelError
 from .operations import change_baud, change_id, inspect_health, scan_bus
@@ -25,6 +26,7 @@ DEFAULT_SCAN_BAUDS = (
     4_000_000,
     4_500_000,
 )
+DEFAULT_PORT_CANDIDATES = ("/dev/ttyACM0", "/dev/ttyUSB0")
 
 
 def _parse_ids(text: str) -> tuple[int, ...]:
@@ -51,6 +53,28 @@ def _parse_bauds(text: str) -> tuple[int, ...]:
     if not bauds or any(value <= 0 for value in bauds):
         raise argparse.ArgumentTypeError("bauds must be positive")
     return bauds
+
+
+def _resolve_port(port: str) -> str:
+    if port and port != "auto":
+        if not Path(port).exists():
+            raise DynamixelError(
+                f"port does not exist: {port}; checked explicit path only"
+            )
+        return port
+
+    by_id_dir = Path("/dev/serial/by-id")
+    if by_id_dir.exists():
+        for path in sorted(by_id_dir.iterdir()):
+            if path.exists():
+                return str(path)
+    for candidate in DEFAULT_PORT_CANDIDATES:
+        if Path(candidate).exists():
+            return candidate
+    raise DynamixelError(
+        "no serial port found; checked /dev/serial/by-id, /dev/ttyACM0, "
+        "and /dev/ttyUSB0"
+    )
 
 
 def _run_scan(bus: BusLike, bauds: Sequence[int]) -> int:
@@ -128,7 +152,11 @@ def _run_set_baud(
 
 def _common_parser(description: str) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=description)
-    parser.add_argument("--port", default="/dev/ttyUSB0")
+    parser.add_argument(
+        "--port",
+        default="auto",
+        help="serial port path, or 'auto' for /dev/serial/by-id, ttyACM0, ttyUSB0",
+    )
     parser.add_argument("--protocol", type=float, default=2.0)
     return parser
 
@@ -143,7 +171,7 @@ def scan_main(argv: Sequence[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     try:
-        with DynamixelBus(args.port, args.protocol) as bus:
+        with DynamixelBus(_resolve_port(args.port), args.protocol) as bus:
             return _run_scan(bus, args.bauds)
     except DynamixelError as exc:
         print(f"scan_error message={exc}", file=sys.stderr)
@@ -156,7 +184,7 @@ def health_main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--ids", type=_parse_ids, required=True)
     args = parser.parse_args(argv)
     try:
-        with DynamixelBus(args.port, args.protocol) as bus:
+        with DynamixelBus(_resolve_port(args.port), args.protocol) as bus:
             return _run_health(bus, args.baud, args.ids)
     except DynamixelError as exc:
         print(f"health_error message={exc}", file=sys.stderr)
@@ -170,7 +198,7 @@ def set_id_main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--new-id", type=int, required=True)
     args = parser.parse_args(argv)
     try:
-        with DynamixelBus(args.port, args.protocol) as bus:
+        with DynamixelBus(_resolve_port(args.port), args.protocol) as bus:
             return _run_set_id(bus, args.baud, args.old_id, args.new_id)
     except DynamixelError as exc:
         print(f"set_id_error message={exc}", file=sys.stderr)
@@ -184,7 +212,7 @@ def set_baud_main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--ids", type=_parse_ids, required=True)
     args = parser.parse_args(argv)
     try:
-        with DynamixelBus(args.port, args.protocol) as bus:
+        with DynamixelBus(_resolve_port(args.port), args.protocol) as bus:
             return _run_set_baud(
                 bus,
                 args.old_baud,
@@ -194,4 +222,3 @@ def set_baud_main(argv: Sequence[str] | None = None) -> int:
     except DynamixelError as exc:
         print(f"set_baud_error message={exc}", file=sys.stderr)
         return 1
-
