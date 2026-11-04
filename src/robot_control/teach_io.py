@@ -29,8 +29,11 @@ def write_recording(
     groups: Sequence[str],
     gravity: Mapping[str, float] | None,
     trim_rad: float,
+    extra: Mapping[str, np.ndarray] | None = None,
 ) -> Recording:
-    """Trim the still time off both ends and write. Returns what was written."""
+    """Trim the still time off both ends and write. Returns what was written.
+
+    *extra* rides along untrimmed (the hand events carry absolute stamps)."""
     if path.suffix != ".npz":
         raise ValueError(f"a recording must end in .npz (numpy appends it otherwise): {path}")
     trimmed = trim_still(recording, trim_rad)
@@ -46,6 +49,7 @@ def write_recording(
         values=trimmed.values,
         gravity_joints=np.array(list(gravity)),
         gravity_scales=np.array(list(gravity.values()), dtype=float),
+        **dict(extra or {}),
     )
     return trimmed
 

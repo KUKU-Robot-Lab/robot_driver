@@ -624,3 +624,117 @@ def test_a_joint_pushed_to_its_limit_is_named_as_it_happens(robot, capsys):
     out = capsys.readouterr().out
     assert "l_aj_6 is at its upper limit (+0.785)" in out
     assert out.count("l_aj_6 is at its upper limit") <= 2  # not once per cycle
+
+
+# --- an RH56F1 hand: grip and open on a key, replayed where taught ------------------
+
+
+def _scripted_keys(keys_by_poll):
+    class Keys:
+        def __init__(self, *a, **k):
+            self.polls = 0
+            self.enabled = True
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return None
+
+        def poll(self):
+            self.polls += 1
+            return keys_by_poll.get(self.polls)
+
+    return Keys
+
+
+@pytest.fixture
+def hand_bus(monkeypatch):
+    from robot_control import teach_hand
+
+    if not teach_hand.DEFAULT_MAP.exists():
+        pytest.skip("no sim2real hand map")
+    sent = []
+
+    class Publisher:
+        def __init__(self, side):
+            self.side = side
+
+        def __call__(self, registers):
+            sent.append((self.side, list(registers)))
+
+        def close(self):
+            sent.append(("closed", None))
+
+    monkeypatch.setattr(teach_hand, "RosHandPublisher", Publisher)
+    return sent
+
+
+def test_record_keeps_the_grip_and_open_the_operator_keyed(robot, hand_bus, tmp_path, monkeypatch, capsys):
+    from robot_control import teach_cli, teach_hand
+
+    monkeypatch.setattr(teach_cli, "KeyReader", _scripted_keys({3: "g", 120: "o"}))
+    output = tmp_path / "place.npz"
+    assert main(["teach", "record", *LEFT_ARM, "--hand", "left", "--execute",
+                 "--output", str(output), *FAST]) == 0
+    grip = teach_hand.load_map().to_register(teach_hand.GRIP_RAD, "left")
+    assert [registers for side, registers in hand_bus if side == "left"][0] == grip
+    assert len([1 for side, _ in hand_bus if side == "left"]) == 2 and hand_bus[-1][0] == "closed"
+    with np.load(output, allow_pickle=False) as raw:
+        assert list(raw["hand_event_names"]) == ["grip", "open"]
+        assert str(raw["hand_side"]) == "left"
+        assert np.allclose(raw["hand_event_rad"][0], teach_hand.GRIP_RAD)
+    out = capsys.readouterr().out
+    assert "hand grip at" in out and "hand open at" in out
+
+
+def _write_place(path, grip_ns, open_ns):
+    from robot_control import teach_hand
+
+    _write_recording(path, _slow_motion())
+    with np.load(path, allow_pickle=False) as raw:
+        fields = dict(raw)
+    events = [teach_hand.HandEvent("grip", grip_ns, teach_hand.GRIP_RAD),
+              teach_hand.HandEvent("open", open_ns, teach_hand.OPEN_RAD)]
+    np.savez(path, **fields, **teach_hand.event_arrays("left", events))
+    return path
+
+
+def test_replay_waits_for_the_grip_then_opens_where_taught(robot, hand_bus, tmp_path, monkeypatch, capsys):
+    from robot_control import teach_cli, teach_hand
+
+    path = _write_place(tmp_path / "place.npz", grip_ns=-500_000_000, open_ns=100_000_000)
+    robot.arm.external = NO_HAND
+    monkeypatch.setattr(teach_cli, "KeyReader", _scripted_keys({5: "g"}))
+    assert main(["teach", "replay", "--execute", "--input", str(path), "--seconds", "5",
+                 "--grip-settle-sec", "0.05"]) == 0
+    hand_map = teach_hand.load_map()
+    sent = [registers for side, registers in hand_bus if side == "left"]
+    assert sent == [hand_map.to_register(teach_hand.GRIP_RAD, "left"),
+                    hand_map.to_register(teach_hand.OPEN_RAD, "left")]
+    assert len(robot.arm.streamed) == 21 and np.isclose(robot.arm.streamed[-1][0], 0.1)
+    out = capsys.readouterr().out
+    assert "put the cup in the hand" in out and "hand open before" not in out
+
+
+def test_replay_without_the_grip_key_never_moves(robot, hand_bus, tmp_path, monkeypatch, capsys):
+    from robot_control import teach_cli
+
+    path = _write_place(tmp_path / "place.npz", grip_ns=-500_000_000, open_ns=100_000_000)
+    robot.arm.external = NO_HAND
+    monkeypatch.setattr(teach_cli, "KeyReader", _scripted_keys({}))
+    assert main(["teach", "replay", "--execute", "--input", str(path), "--seconds", "0.3"]) == 0
+    assert robot.arm.streamed == [] and [s for s, _ in hand_bus if s == "left"] == []
+
+
+def test_replay_with_hand_events_refuses_to_repeat(offline, hand_bus, tmp_path, capsys):
+    path = _write_place(tmp_path / "place.npz", grip_ns=-1, open_ns=100_000_000)
+    assert main(["teach", "replay", "--input", str(path), "--repeat", "2"]) == 2
+    assert "replays once" in capsys.readouterr().out
+
+
+def test_replay_dry_run_lists_the_hand_events(offline, hand_bus, tmp_path, capsys):
+    path = _write_place(tmp_path / "place.npz", grip_ns=-1, open_ns=100_000_000)
+    assert main(["teach", "replay", "--input", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert "hand left grip before the motion" in out and "hand left open at 0.10 s" in out

@@ -51,6 +51,7 @@ from .poses import (
     save_poses,
     with_pose,
 )
+from . import teach_hand as _hand
 from .profile import load_builtin_profile
 from .safety import SafetyError
 from .teach_io import (
@@ -110,6 +111,10 @@ COMPOSITE_GROUPS = {
 KEY_LOCK = " "
 KEY_SAVE = "s"
 KEY_QUIT = "q"
+KEY_GRIP = "g"
+KEY_OPEN = "o"
+# After the grip, before the arm moves: the RH56F1 closes a full stroke in 1 s at the speed set.
+DEFAULT_GRIP_SETTLE_SEC = 2.0
 
 
 def add_parser(commands: argparse._SubParsersAction) -> None:
@@ -119,10 +124,12 @@ def add_parser(commands: argparse._SubParsersAction) -> None:
     hold = stages.add_parser("hold", help="move the arm by hand; it keeps the pose")
     _add_session_args(hold, groups_required=True)
     _add_teach_args(hold)
+    _add_hand_args(hold)
 
     record = stages.add_parser("record", help="teach hold, recording the motion")
     _add_session_args(record, groups_required=True)
     _add_teach_args(record)
+    _add_hand_args(record)
     record.add_argument("--output", type=Path, required=True, help="recording (.npz)")
     record.add_argument(
         "--trim-rad", type=float, default=DEFAULT_TRIM_RAD,
@@ -136,6 +143,11 @@ def add_parser(commands: argparse._SubParsersAction) -> None:
     replay.add_argument("--speed", type=float, default=DEFAULT_SPEED, help="time scale")
     replay.add_argument("--hold-sec", type=float, default=DEFAULT_HOLD_SEC)
     _add_approach_arg(replay)
+    replay.add_argument("--hand-map", type=Path, help="RH56F1 hand map; default sim2real's")
+    replay.add_argument(
+        "--grip-settle-sec", type=float, default=DEFAULT_GRIP_SETTLE_SEC,
+        help="wait after the grip key before the arm moves",
+    )
 
     save = stages.add_parser("save", help="name the pose the arm is in")
     save.add_argument("--profile", default="openarm_tesollo")
@@ -203,6 +215,48 @@ def _add_teach_args(parser: argparse.ArgumentParser) -> None:
         help="lower a group's controller PID p to P for the session and restore "
         "it after, for a hand whose own loop makes it too stiff to push; repeatable",
     )
+
+
+def _add_hand_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--hand", choices=_hand.SIDES,
+        help=f"an RH56F1 hand under the sim2real EtherCAT node: {KEY_GRIP} = grip, "
+        f"{KEY_OPEN} = open, and a recording keeps when",
+    )
+    parser.add_argument("--hand-map", type=Path, help="RH56F1 hand map; default sim2real's")
+    parser.add_argument(
+        "--hand-grip", help=f"grip pose, rad, {','.join(_hand.JOINT_ORDER)}; "
+        f"default the grasp contract's {','.join(f'{v:g}' for v in _hand.GRIP_RAD)}",
+    )
+    parser.add_argument(
+        "--hand-open", help=f"open pose, rad; default {','.join(f'{v:g}' for v in _hand.OPEN_RAD)}",
+    )
+
+
+def _make_hand(side: str, map_path, poses, execute: bool):
+    """The session's hand, or None. Poses are checked before anything opens."""
+    hand_map = _hand.load_map(map_path)
+    if not execute:
+        return _hand.Hand(side, hand_map, poses, lambda _registers: None, time.time_ns), None
+    publisher = _hand.RosHandPublisher(side)
+    return _hand.Hand(side, hand_map, poses, publisher, time.time_ns), publisher
+
+
+def _hand_poses(args) -> dict[str, np.ndarray]:
+    return {
+        _hand.GRIP: _hand.parse_pose(args.hand_grip, _hand.GRIP_RAD, "--hand-grip"),
+        _hand.OPEN: _hand.parse_pose(args.hand_open, _hand.OPEN_RAD, "--hand-open"),
+    }
+
+
+def _hand_key(hand, key: str) -> str | None:
+    if hand is None:
+        return None
+    if key == KEY_GRIP:
+        return hand.send(_hand.GRIP)
+    if key == KEY_OPEN:
+        return hand.send(_hand.OPEN)
+    return None
 
 
 def _add_approach_arg(parser: argparse.ArgumentParser) -> None:
@@ -328,7 +382,7 @@ class TrajectoryController:
         self.hold_sec = hold_sec
         self.finished_at: float | None = None
 
-    def step(self, measured, now: float):
+    def step(self, measured, now: float) -> tuple[Any, bool, str | None]:
         if self.index < len(self.points):
             point = self.points[self.index]
             self.index += 1
@@ -340,6 +394,61 @@ class TrajectoryController:
 
     def acknowledge(self, command) -> None:
         return None
+
+
+class HandTrajectoryController(TrajectoryController):
+    """A replay with the hand moments it was taught with.
+
+    After the approach the arm waits at the motion's first pose for the operator: the cup goes into the
+    hand, the grip key closes it (to the pose taught before the motion), and the motion starts once the
+    grip has had time to close. A hand event taught during or after the motion fires at its sample.
+    The open key opens the hand at any time.
+    """
+
+    def __init__(self, segments, hold_sec: float, motion_start: int, placed, hand, settle_sec: float,
+                 clock=time.monotonic):
+        super().__init__(segments, hold_sec)
+        self.motion_start, self.hand, self.settle_sec, self._clock = motion_start, hand, settle_sec, clock
+        before = [p.event for p in placed if p.index < 0]
+        self.before = before[-1] if before else None
+        self.during: dict[int, list] = {}
+        for p in placed:
+            if p.index >= 0:
+                self.during.setdefault(motion_start + p.index, []).append(p.event)
+        self.waiting = self.before is not None
+        self.asked = False
+        self.resume_at: float | None = None
+
+    def step(self, measured, now: float) -> tuple[Any, bool, str | None]:
+        if self.waiting and self.index >= self.motion_start:
+            if self.asked:
+                return None, False, None
+            self.asked = True
+            return None, False, (
+                f"at the first pose: put the cup in the hand, then {KEY_GRIP} grips "
+                f"and the motion starts {self.settle_sec:g} s later"
+            )
+        if self.resume_at is not None and now < self.resume_at:
+            return None, False, None
+        events = self.during.pop(self.index, []) if self.index < len(self.points) else []
+        desired, done, event = super().step(measured, now)
+        for taught in events:
+            note = self.hand.send(taught.name, taught.pose, record=False)
+            event = note if event is None else f"{event}; {note}"
+        return desired, done, event
+
+    def on_key(self, key: str, _measured) -> str | None:
+        if key == KEY_OPEN:
+            return self.hand.send(_hand.OPEN, record=False)
+        if key != KEY_GRIP:
+            return None
+        if not self.waiting or self.before is None:
+            return "the grip is not due now"
+        if self.index < self.motion_start:
+            return "wait for the arm to reach the first pose"
+        self.waiting = False
+        self.resume_at = self._clock() + self.settle_sec
+        return self.hand.send(self.before.name, self.before.pose, record=False)
 
 
 def _groups(profile, names: Sequence[str]):
@@ -674,6 +783,9 @@ def _teach(args, profile, output: Path | None) -> int:
     scales = _lane_scales(args.gravity, groups)
     soft = _soft_gains(args.soft_p, groups)
     poses_path = args.poses or default_poses_path(profile.name)
+    hand, hand_publisher = (None, None)
+    if args.hand is not None:
+        hand, hand_publisher = _make_hand(args.hand, args.hand_map, _hand_poses(args), args.execute)
     backends, adapters = _open(profile, groups, args.execute)
     try:
         measured = [
@@ -683,6 +795,13 @@ def _teach(args, profile, output: Path | None) -> int:
         lanes = _lanes(args, profile, groups, adapters, scales, [None] * len(groups))
         session = _session(args, profile, lanes)
         _announce(session, limits, poses_path, output, soft)
+        if hand is not None:
+            print(
+                f"  {hand.side} hand: {KEY_GRIP} = grip "
+                f"{' '.join(f'{v:g}' for v in hand.poses[_hand.GRIP])}, {KEY_OPEN} = open "
+                f"{' '.join(f'{v:g}' for v in hand.poses[_hand.OPEN])} (rad, "
+                f"{' '.join(_hand.JOINT_ORDER)})"
+            )
         if not args.execute:
             print("DRY RUN: nothing is published; pass --execute to teach")
             return 0
@@ -697,7 +816,7 @@ def _teach(args, profile, output: Path | None) -> int:
                 return "; ".join(controller.toggle_lock() for controller in controllers)
             if key == KEY_SAVE:
                 return saver.save(here)
-            return None
+            return _hand_key(hand, key)
 
         if output is not None:
             for lane in session.topic_lanes:
@@ -710,13 +829,16 @@ def _teach(args, profile, output: Path | None) -> int:
             # that drops its joint states mid-session took the demonstration
             # so far with it otherwise.
             if output is not None:
-                _save_recording(session, output, profile, groups, lanes, args.trim_rad)
+                extra = {} if hand is None else _hand.event_arrays(hand.side, hand.events)
+                _save_recording(session, output, profile, groups, lanes, args.trim_rad, extra)
     finally:
         backends.close()
+        if hand_publisher is not None:
+            hand_publisher.close()
     return code
 
 
-def _save_recording(session, output, profile, groups, lanes, trim_rad) -> None:
+def _save_recording(session, output, profile, groups, lanes, trim_rad, extra=None) -> None:
     from .ros_adapter import AdapterUnavailable
     from .track import TrackError
 
@@ -724,12 +846,16 @@ def _save_recording(session, output, profile, groups, lanes, trim_rad) -> None:
         recording = _stop_recording(session)
         trimmed = write_recording(
             output, recording, profile.name, [g.name for g in groups],
-            gravity_by_joint(lanes), trim_rad,
+            gravity_by_joint(lanes), trim_rad, extra,
         )
     except (AdapterUnavailable, TrackError) as error:
         print(f"nothing recorded: {error}")
         return
     _report_recording(output, recording, trimmed)
+    if extra:
+        first = int(trimmed.timestamps_ns.min())
+        for name, stamp in zip(extra["hand_event_names"], extra["hand_event_ns"]):
+            print(f"  hand {name} at {(int(stamp) - first) * 1e-9:+.2f} s from the motion's start")
 
 
 def _announce(session, limits, poses_path, output, soft) -> None:
@@ -875,13 +1001,27 @@ def _gravity_text(given: str | None, recorded: dict[str, float] | None, groups) 
     return values[0]
 
 
-def _play(args, profile, groups, lane_points, gravity: str | None, what: str) -> int:
-    """Move every lane through its points together, from wherever it is."""
+def _play(args, profile, groups, lane_points, gravity: str | None, what: str,
+          hand_plan=None) -> int:
+    """Move every lane through its points together, from wherever it is.
+
+    *hand_plan* is (side, placed events) from a recording taught with a hand."""
     rate = profile.endpoint().command_rate_hz
     if args.hold_sec < 0:
         raise ValueError("--hold-sec must not be negative")
     scales = _lane_scales(gravity, groups)
     repeat = getattr(args, "repeat", 1)
+    hand = None
+    if hand_plan is not None:
+        if repeat != 1 or len(groups) != 1:
+            raise ValueError("a recording with hand events replays once, on the one arm it was taught on")
+        if args.grip_settle_sec < 0:
+            raise ValueError("--grip-settle-sec must not be negative")
+        side, placed = hand_plan
+        hand, _ = _make_hand(side, args.hand_map, {}, execute=False)
+        for p in placed:
+            when = "before the motion" if p.index < 0 else f"at {p.index / rate:.2f} s"
+            print(f"hand {side} {p.event.name} {when}: registers {hand.map.to_register(p.event.pose, side)}")
 
     if not args.execute:
         firsts = [points[0] for points in lane_points]
@@ -914,8 +1054,20 @@ def _play(args, profile, groups, lane_points, gravity: str | None, what: str) ->
             f"playing {what}: {count} samples ({count / rate:.1f} s), x{repeat}, "
             f"then holding {args.hold_sec:g} s; {KEY_QUIT} quits"
         )
-        controllers = [TrajectoryController(segments, args.hold_sec) for segments in per_lane]
-        return _run_session(session, controllers, lambda *_: None)
+        if hand_plan is None:
+            controllers = [TrajectoryController(segments, args.hold_sec) for segments in per_lane]
+            return _run_session(session, controllers, lambda *_: None)
+        side, placed = hand_plan
+        hand, publisher = _make_hand(side, args.hand_map, {_hand.OPEN: np.asarray(_hand.OPEN_RAD)}, True)
+        motion_start = sum(len(segment) for segment in per_lane[0]) - len(lane_points[0])
+        controller = HandTrajectoryController(
+            per_lane[0], args.hold_sec, motion_start, placed, hand, args.grip_settle_sec
+        )
+        try:
+            return _run_session(session, [controller], controller.on_key)
+        finally:
+            if publisher is not None:
+                publisher.close()
     finally:
         backends.close()
 
@@ -927,7 +1079,16 @@ def _replay(args, profile) -> int:
     points = resample(recording, rate, args.speed)
     lane_points = [points[:, group_columns(recording.joint_names, group)] for group in groups]
     gravity = _gravity_text(args.gravity, recorded_gravity, groups)
-    return _play(args, profile, groups, lane_points, gravity, str(args.input))
+    with np.load(args.input, allow_pickle=False) as raw:
+        side, events = _hand.read_events(raw)
+    hand_plan = None
+    if side is not None and events:
+        stamps = recording.timestamps_ns
+        placed = _hand.place_events(
+            events, int(stamps.min()), int(stamps.max()), rate, args.speed, len(points)
+        )
+        hand_plan = (side, placed)
+    return _play(args, profile, groups, lane_points, gravity, str(args.input), hand_plan)
 
 
 def _goto(args, profile) -> int:

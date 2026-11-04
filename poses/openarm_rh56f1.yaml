@@ -1,0 +1,45 @@
+schema: 1
+profile: openarm_rh56f1
+poses:
+  pour_start_left:
+    groups:
+    - openarm_left_arm
+    saved_at: 2026-11-04 from sim2real deploy/policy_control/config/homes/rh56f1_pour_start.yaml
+      (83e1553, hdgp single734_t120 row 0)
+    gravity:
+      l_aj_1: 1.0
+      l_aj_2: 1.0
+      l_aj_3: 1.0
+      l_aj_4: 1.0
+      l_aj_5: 1.0
+      l_aj_6: 1.0
+      l_aj_7: 1.0
+    joints:
+      l_aj_1: 0.5879
+      l_aj_2: -0.4043
+      l_aj_3: -0.0718
+      l_aj_4: 1.7017
+      l_aj_5: -0.0581
+      l_aj_6: -0.2657
+      l_aj_7: -0.5506
+  pour_start_right:
+    groups:
+    - openarm_right_arm
+    saved_at: 2026-11-04 from sim2real deploy/policy_control/config/homes/rh56f1_pour_start.yaml
+      (83e1553, hdgp single734_t120 row 0)
+    gravity:
+      r_aj_1: 1.0
+      r_aj_2: 1.0
+      r_aj_3: 1.0
+      r_aj_4: 1.0
+      r_aj_5: 1.0
+      r_aj_6: 1.0
+      r_aj_7: 1.0
+    joints:
+      r_aj_1: -0.5814
+      r_aj_2: 0.2908
+      r_aj_3: -0.0098
+      r_aj_4: 1.6084
+      r_aj_5: 0.1172
+      r_aj_6: 0.1432
+      r_aj_7: 0.6816
