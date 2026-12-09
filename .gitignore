@@ -20,3 +20,19 @@ bags/
 *.h5
 *.db3
 *.mcap
+
+# --- 12.10 재업로드: LFS·대용량 후보 차단 (로봇 메시·USD는 ~/r2s/robot_descriptions 에서 연결) ---
+ros_ws/src/delto_m_ros2/dg_isaacsim/
+ros_ws/src/openarm_description/meshes/
+ros_ws/src/dg5f_ros2/**/meshes/
+ros_ws/src/delto_m_ros2/**/meshes/
+*.usd
+*.usdc
+*.mp4
+*.gif
+*.bag
+*.npy
+*.pt
+*.pth
+*.onnx
+*.ckpt
