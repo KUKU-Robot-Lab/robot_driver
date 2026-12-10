@@ -7,9 +7,9 @@ asset:
   # below; the hands' mimic joints (*_2 of the fingers, thumb_3/4) are not
   # actuated and not in the profile.
   id: openarm_rh56f1_bi_rl
-  manifest: ../../../../hdgp/assets/robot/openarm_rh56f1_bi_rl/openarm_rh56f1_bi_rl_manifest.yaml
+  manifest: ../../../../learning_ws/drl_ws/assets/robot/openarm_rh56f1_bi_rl/openarm_rh56f1_bi_rl_manifest.yaml
   manifest_sha256: d13aaed8fc5efa486d1c2df65fa4329b0461f98361b5a97626fba9a9a06893e4
-  urdf: ../../../../hdgp/assets/robot/openarm_rh56f1_bi_rl/openarm_rh56f1_bi_rl.urdf
+  urdf: ../../../../learning_ws/drl_ws/assets/robot/openarm_rh56f1_bi_rl/openarm_rh56f1_bi_rl.urdf
 ros:
   humble:
     command_topic: /robot_control/openarm_rh56f1/command

@@ -26,7 +26,7 @@ case "$SIDE" in right|left) ;; *) usage ;; esac
 case "$STAGE" in hold|record|replay|goto|list) ;; *) usage ;; esac
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-URDF="$ROOT/../hdgp/assets/robot/openarm_rh56f1_bi_rl/openarm_rh56f1_bi_rl.urdf"
+URDF="$ROOT/../learning_ws/drl_ws/assets/robot/openarm_rh56f1_bi_rl/openarm_rh56f1_bi_rl.urdf"
 # Hand payload [kg, com x y z in *_al_7] — sim2real deploy/policy_control/config/pd_rh56f1.yaml gravity.payload.
 declare -A PAYLOAD=([right]="0.19158,0.014897,-0.031431,0.179734" [left]="0.19158,0.020847,0.011958,0.179547")
 REAL_DOMAIN=50

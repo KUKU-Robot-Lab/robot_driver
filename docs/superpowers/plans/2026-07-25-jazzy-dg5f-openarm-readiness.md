@@ -107,7 +107,7 @@ Run:
 PYTHONPATH=src:. pytest -q tests/test_vendor_snapshot.py
 SOURCE_TMP="$(mktemp -d /tmp/robot-control-tesollo.XXXXXX)"
 mkdir -p "$SOURCE_TMP/source"
-git -C /home/user/rl_ws/repo/tesollo/delto_m_ros2 \
+git -C /home/user/learning_ws/repo/tesollo/delto_m_ros2 \
   archive 3926c2eab8d011046f64874d6252213b2cf18f48 |
   tar -x -C "$SOURCE_TMP/source"
 PYTHONPATH=src:. python3 tools/verify_vendor_snapshot.py \

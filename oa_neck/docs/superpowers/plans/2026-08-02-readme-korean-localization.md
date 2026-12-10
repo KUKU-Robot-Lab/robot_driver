@@ -53,14 +53,14 @@ id
 다음처럼 `dynamixel-tools`에서 권한이 적용된 동일 셸을 사용하고 GUI 스크립트는 절대경로로 실행한다.
 
 ```bash
-cd /home/usr/rl_ws/dynamixel-tools
+cd /home/usr/robot_driver/oa_neck
 
 .venv/bin/python \
-  /home/usr/rl_ws/sim2real/scripts/head_calibration_ui.py \
+  /home/usr/drl_s2r/scripts/head_calibration_ui.py \
   --port auto \
   --baud 1000000 \
   --ids 1,2 \
-  --output /home/usr/rl_ws/sim2real/config/head_v1.yaml
+  --output /home/usr/drl_s2r/config/head_v1.yaml
 ```
 
 - [x] **Step 4: 문서 무결성을 검증한다**

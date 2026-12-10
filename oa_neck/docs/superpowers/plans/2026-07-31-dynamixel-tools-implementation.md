@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- Repository root is `/home/usr/rl_ws/dynamixel_tools`.
+- Repository root is `/home/usr/robot_driver/oa_neck`.
 - GitHub remote will later be `https://github.com/divingyoon/dynamixel-tools.git`; do not configure or push it in this plan.
 - Do not modify `sim2real`, `perception_plus_plus`, or either ROBOTIS upstream checkout.
 - Do not embed `/home/usr` or another machine-specific absolute path in tracked package files.

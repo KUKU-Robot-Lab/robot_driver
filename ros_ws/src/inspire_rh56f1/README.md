@@ -24,7 +24,7 @@ Inspire RH56F1 손(손당 액추에이터 6개)의 ROS 2 Humble 드라이버. �
 cd robot_control
 python3 -c "from pathlib import Path; from tools.verify_vendor_snapshot import verify_snapshot; \
 print(verify_snapshot(Path('vendor_metadata/inspire/UPSTREAM.yaml'), \
-Path('../sim2real/robot/vendor/inspire_ws/src'), Path('ros_ws/src/inspire_rh56f1/vendor')))"
+Path('../drl_s2r/robot/vendor/inspire_ws/src'), Path('ros_ws/src/inspire_rh56f1/vendor')))"
 # [] 이면 일치
 ```
 

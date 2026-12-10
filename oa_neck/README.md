@@ -171,14 +171,14 @@ U2D2는 보통 `/dev/ttyUSB0`, OpenRB-150은 보통 `/dev/ttyACM0`입니다.
 `head_v1.yaml`을 확인하고 저장하는 예시는 다음과 같습니다.
 
 ```bash
-cd /home/usr/rl_ws/dynamixel-tools
+cd /home/usr/robot_driver/oa_neck
 
 .venv/bin/python \
-  /home/usr/rl_ws/sim2real/scripts/head_calibration_ui.py \
+  /home/usr/drl_s2r/scripts/head_calibration_ui.py \
   --port auto \
   --baud 1000000 \
   --ids 1,2 \
-  --output /home/usr/rl_ws/sim2real/config/head_v1.yaml
+  --output /home/usr/drl_s2r/config/head_v1.yaml
 ```
 
 GUI에서 `Connect`를 누른 뒤 `Refresh Present`로 현재 엔코더 값을 확인합니다.
@@ -217,10 +217,10 @@ copy 안에서 목표 각도의 동등값을 선택합니다. 따라서 현재�
 캘리브레이션 이후 `sim2real` 제어 연결을 확인하는 예시는 다음과 같습니다.
 
 ```bash
-cd /home/usr/rl_ws/sim2real
+cd /home/usr/drl_s2r
 python3 scripts/head_position_hold_node.py \
   --ros-args \
-  -p calibration_file:=/home/usr/rl_ws/sim2real/config/head_v1.yaml \
+  -p calibration_file:=/home/usr/drl_s2r/config/head_v1.yaml \
   -p offsets_deg:=0,0
 ```
 

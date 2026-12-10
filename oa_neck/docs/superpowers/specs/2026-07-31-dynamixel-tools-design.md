@@ -38,7 +38,7 @@ Those behaviors belong in consuming robot repositories.
 The repository root is:
 
 ```text
-/home/usr/rl_ws/dynamixel_tools
+/home/usr/robot_driver/oa_neck
 ```
 
 The planned GitHub remote is:
@@ -49,8 +49,8 @@ https://github.com/divingyoon/dynamixel-tools.git
 
 The package must not modify or vendor files from:
 
-- `/home/usr/rl_ws/sim2real`;
-- `/home/usr/rl_ws/perception_plus_plus`;
+- `/home/usr/drl_s2r`;
+- `/home/usr/vision/FoundationPose_plus_plus`;
 - ROBOTIS `DynamixelSDK`;
 - ROBOTIS `dynamixel_hardware_interface`.
 

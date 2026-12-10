@@ -32,7 +32,7 @@ def _hdgp_root() -> Path | None:
     if explicit:
         return Path(explicit).expanduser()
     for ancestor in Path(__file__).resolve().parents:
-        candidate = ancestor / "hdgp"
+        candidate = ancestor / "learning_ws" / "drl_ws"
         if (candidate / LOADER).is_file():
             return candidate
     return None

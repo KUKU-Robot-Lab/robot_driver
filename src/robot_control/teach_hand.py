@@ -29,7 +29,7 @@ LEAVE = -1
 SIDES = ("right", "left")
 JOINT_ORDER = ("thumb_1", "thumb_2", "index_1", "middle_1", "ring_1", "pinky_1")
 DEFAULT_MAP = (
-    repository_root().parent / "sim2real" / "deploy" / "policy_control" / "config" / "rh56f1_hand_map.yaml"
+    repository_root().parent / "drl_s2r" / "deploy" / "policy_control" / "config" / "rh56f1_hand_map.yaml"
 )
 #: The cocktail grasp contract's hand poses (sim2real rh_aglt_contract.json hand_open · hand_grip).
 OPEN_RAD = (1.57, 0.0, 0.0, 0.0, 0.0, 0.0)

@@ -147,19 +147,27 @@ def _resolve_manifest(profile_path: Path, value: str) -> Path:
     if direct.is_file():
         return direct
 
+    # 학습 트리 루트 표식: 12.10 개편 후 learning_ws/drl_ws, 그 전 hdgp. 워크트리처럼 깊이가 다르면 조상을 거슬러 찾는다.
     parts = configured.parts
-    if "hdgp" not in parts:
+    if "drl_ws" in parts and parts.index("drl_ws") > 0 and parts[parts.index("drl_ws") - 1] == "learning_ws":
+        i = parts.index("drl_ws")
+        tree = Path("learning_ws", "drl_ws")
+    elif "hdgp" in parts:
+        i = parts.index("hdgp")
+        tree = Path("hdgp")
+    else:
         return direct
-    hdgp_relative = Path(*parts[parts.index("hdgp") + 1 :])
+    hdgp_relative = Path(*parts[i + 1 :])
 
     explicit_root = os.environ.get("HDGP_ROOT")
     if explicit_root:
         return (Path(explicit_root).expanduser() / hdgp_relative).resolve()
 
     for ancestor in profile_path.parents:
-        candidate = ancestor / "hdgp" / hdgp_relative
-        if candidate.is_file():
-            return candidate.resolve()
+        for root in (tree, Path("learning_ws", "drl_ws"), Path("hdgp")):
+            candidate = ancestor / root / hdgp_relative
+            if candidate.is_file():
+                return candidate.resolve()
     return direct
 
 

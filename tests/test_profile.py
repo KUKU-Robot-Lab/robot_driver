@@ -109,7 +109,7 @@ ros:
 def test_profile_resolves_hdgp_manifest_from_workspace_ancestor(tmp_path):
     workspace = tmp_path / "workspace"
     profile_dir = workspace / "robot_control/.worktrees/jazzy/src/robot_control/profiles"
-    manifest = workspace / "hdgp/assets/robot/example/manifest.yaml"
+    manifest = workspace / "learning_ws/drl_ws/assets/robot/example/manifest.yaml"
     profile_dir.mkdir(parents=True)
     manifest.parent.mkdir(parents=True)
     manifest.write_text("control_joint_order: [j1]\n")
@@ -124,7 +124,7 @@ name: worktree
 components: [openarm]
 asset:
   id: example
-  manifest: ../../../../hdgp/assets/robot/example/manifest.yaml
+  manifest: ../../../../learning_ws/drl_ws/assets/robot/example/manifest.yaml
   manifest_sha256: {digest}
 joints:
   - {{canonical: j1, source: j1, sign: 1, unit: rad, lower: -1, upper: 1, velocity: 1, effort: 1}}

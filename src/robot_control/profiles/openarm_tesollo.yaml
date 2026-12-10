@@ -9,12 +9,12 @@ asset:
   # The left end effector followed the asset: the gripper group and joint are
   # gone and the left hand is declared like the right one.
   id: openarm_dg5f-m-short_bi_rl
-  manifest: ../../../../hdgp/assets/robot/openarm_dg5f-m-short_bi_rl/openarm_dg5f-m-short_bi_rl_manifest.yaml
+  manifest: ../../../../learning_ws/drl_ws/assets/robot/openarm_dg5f-m-short_bi_rl/openarm_dg5f-m-short_bi_rl_manifest.yaml
   manifest_sha256: c648d6ff43914fe9b9dee9c6a2e46a6478618cbc2ae8e27823055ed07081b308
   # The asset's own canonical-named URDF (r_aj_1...), whose masses include the
   # mounted hands — pass it to --urdf wherever the bringup description's vendor
   # masses are wrong for the arm as built.
-  urdf: ../../../../hdgp/assets/robot/openarm_dg5f-m-short_bi_rl/openarm_dg5f-m-short_bi_rl.urdf
+  urdf: ../../../../learning_ws/drl_ws/assets/robot/openarm_dg5f-m-short_bi_rl/openarm_dg5f-m-short_bi_rl.urdf
 ros:
   humble:
     command_topic: /robot_control/openarm_tesollo/command

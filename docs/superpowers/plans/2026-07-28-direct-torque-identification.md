@@ -19,7 +19,7 @@ those numbers need: `tanh` in place of `sign`, and a bias column.
 
 ## Global Constraints
 
-- Repo: `/home/user/rl_ws/robot_control`, branch `humble`.
+- Repo: `/home/user/robot_driver`, branch `humble`.
 - The suite passes at **381 tests, 2 skipped** before this work. It must pass at
   every commit. Run `python3 -m pytest -q` from the repo root.
 - **Nine sweep files already collected** at `~/r2s/sweeps/pose0.json` …
@@ -1447,7 +1447,7 @@ EOF
 
 ```bash
 git push origin humble
-ssh usr@100.106.38.98 'cd ~/rl_ws/robot_control && git pull -q && python3 -m pytest -q | tail -2'
+ssh usr@100.106.38.98 'cd ~/robot_driver && git pull -q && python3 -m pytest -q | tail -2'
 ```
 Expected: 400 passed, 2 skipped
 

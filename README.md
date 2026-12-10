@@ -75,7 +75,7 @@ robotctl teach hold   --group openarm_right_arm --gravity 1.1 --payload 0.95,0,0
 robotctl teach hold   --group openarm_left_arm --group openarm_left_gripper --gravity 1.0 --execute
 #   an arm and its gripper together: the gripper is opened and closed by hand too
 robotctl teach hold   --group openarm_right_arm --group tesollo_hand --gravity 1.1 \
-    --urdf ~/rl_ws/urdf/generated/rl/openarm_tesollo_sensor_rl.urdf --payload 0.95,-0.0045,-0.0172,0.2215 \
+    --urdf ~/r2s/robot_descriptions/generated/rl/openarm_tesollo_sensor_rl.urdf --payload 0.95,-0.0045,-0.0172,0.2215 \
     --soft-p tesollo_hand=1.0 --execute
 #   the hand's own loop makes it stiff to push: --soft-p lowers its PID p for the session
 robotctl teach record --group openarm_right_arm --gravity 1.1 --output demo.npz --execute

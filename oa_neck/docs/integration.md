@@ -147,12 +147,12 @@ bridge는 1 Mbps 경로로 취급한다.
 sibling 저장소인 `sim2real`에서 캘리브레이션 UI를 실행한다:
 
 ```bash
-cd /home/yg/rl_ws/sim2real
+cd /home/yg/drl_s2r
 python3 scripts/head_calibration_ui.py \
   --port /dev/ttyUSB0 \
   --baud 1000000 \
   --ids 1,2 \
-  --output /home/yg/rl_ws/sim2real/config/head_dynamixel_calibration.yaml
+  --output /home/yg/drl_s2r/config/head_dynamixel_calibration.yaml
 ```
 
 UI는 모터 자체 절대 엔코더 좌표계를 기준으로 동작한다:
@@ -205,12 +205,12 @@ config/neck_camera.yaml
 YAML 파일을 만든 뒤, 중앙 기준 offset을 명령한다:
 
 ```bash
-cd /home/yg/rl_ws/sim2real
+cd /home/yg/drl_s2r
 source /opt/ros/humble/setup.bash
 
 python3 scripts/head_position_hold_node.py \
   --ros-args \
-  -p calibration_file:=/home/yg/rl_ws/sim2real/config/head_dynamixel_calibration.yaml \
+  -p calibration_file:=/home/yg/drl_s2r/config/head_dynamixel_calibration.yaml \
   -p offsets_deg:=0,0
 ```
 
@@ -226,7 +226,7 @@ tilt center = (105 + 325) / 2 = 215 deg
 ```bash
 python3 scripts/head_position_hold_node.py \
   --ros-args \
-  -p calibration_file:=/home/yg/rl_ws/sim2real/config/head_dynamixel_calibration.yaml \
+  -p calibration_file:=/home/yg/drl_s2r/config/head_dynamixel_calibration.yaml \
   -p offsets_deg:=10,-20
 ```
 
@@ -237,14 +237,14 @@ python3 scripts/head_position_hold_node.py \
 쉘에서 파일 경로는 하나의 argument로 유지해야 한다. 아래는 올바른 예다:
 
 ```bash
--p calibration_file:=/home/yg/rl_ws/sim2real/config/head_dynamixel_calibration.yaml
+-p calibration_file:=/home/yg/drl_s2r/config/head_dynamixel_calibration.yaml
 ```
 
 아래는 잘못된 예다. 디렉터리만 파라미터로 전달되고, YAML 파일명은 별도 쉘
 명령으로 실행된다:
 
 ```bash
--p calibration_file:=/home/yg/rl_ws/sim2real/config/
+-p calibration_file:=/home/yg/drl_s2r/config/
 head_dynamixel_calibration.yaml
 ```
 
